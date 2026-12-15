@@ -25,8 +25,26 @@ Author: Hans Bihs
 #include"fdm.h"
 #include"ghostcell.h"
 
+// B 104 1: the weight of the surface velocity in the air target of the inflow zone, from the height d = -phi above
+// the free surface: 1 up to the interface band (epsi), a cosine to 0 over the next 5 cells, 0 above. Near the surface
+// the air is relaxed towards the velocity of the water surface (no shear across the interface); higher up towards
+// the air target of the inlet (B 100 1: -Qw/Aa for u, else 0).
+static inline double b104_surface_weight(double phival, double epsi, double dxm)
+{
+    const double d = -phival;
+    const double D = 5.0*dxm;
+    if(d<=epsi)
+    return 1.0;
+    if(d>=epsi+D)
+    return 0.0;
+    return 0.5*(1.0 + cos(PI*(d-epsi)/D));
+}
+
 void iowave::u_relax(lexer *p, fdm *a, ghostcell *pgc, field& uvel)
 {
+    int b104_i=-1, b104_j=-1;   // B 104 1: the column of the surface value
+    double us=0.0, vs=0.0, ws_=0.0;
+
     starttime=pgc->timer();
     
     count=0;
@@ -79,8 +97,18 @@ void iowave::u_relax(lexer *p, fdm *a, ghostcell *pgc, field& uvel)
             // Zone 1
             if(dg<1.0e20)
             {
-            // B 104 1: the air relaxed as well (towards the air velocity of the inlet face with B 100 1, else 0)
-            const double uair = (p->B104==1) ? relax1_wg(i,j)*uvel(i,j,k) + (1.0-relax1_wg(i,j))*(p->B100==1 ? air_target_u : 0.0) : uvel(i,j,k);
+            // B 104 1: the air relaxed as well, towards the surface velocity near the surface and towards the air
+            // velocity of the inlet face (B 100 1, else 0) higher up; the column is walked upwards (KLOOP), so us holds
+            // the target of the highest cell in the interface band
+            if(i!=b104_i || j!=b104_j)
+            {
+            b104_i=i; b104_j=j; us=0.0;
+            }
+            if(phival>=-epsi)
+            us = ramp(p)*uval[count];
+            const double ws = b104_surface_weight(phival,epsi,p->DXM);
+            const double utarget = ws*us + (1.0-ws)*(p->B100==1 ? air_target_u : 0.0);
+            const double uair = (p->B104==1) ? relax1_wg(i,j)*uvel(i,j,k) + (1.0-relax1_wg(i,j))*utarget : uvel(i,j,k);
             uvel(i,j,k) = (1.0-relax1_wg(i,j))*ramp(p)*uval[count] * H + relax1_wg(i,j)*H*uvel(i,j,k) + (1.0-G)*uair;
             uvel(i,j,k) += (1.0-relax1_wg(i,j))*ramp(p)*p->W50*(1.0-H) + relax1_wg(i,j)*(1.0-H) *p->W50;
             ++count;
@@ -106,6 +134,9 @@ void iowave::u_relax(lexer *p, fdm *a, ghostcell *pgc, field& uvel)
 
 void iowave::v_relax(lexer *p, fdm *a, ghostcell *pgc, field& vvel)
 {
+    int b104_i=-1, b104_j=-1;   // B 104 1: the column of the surface value
+    double us=0.0, vs=0.0, ws_=0.0;
+
     starttime=pgc->timer();
     
     count=0;
@@ -154,7 +185,14 @@ void iowave::v_relax(lexer *p, fdm *a, ghostcell *pgc, field& vvel)
             // Zone 1
             if(dg<1.0e20)
             {
-            const double vair = (p->B104==1) ? relax2_wg(i,j)*vvel(i,j,k) : vvel(i,j,k);   // B 104 1: the air relaxed towards 0
+            // B 104 1: the air relaxed towards the surface velocity near the surface, towards 0 higher up
+            if(i!=b104_i || j!=b104_j)
+            {
+            b104_i=i; b104_j=j; vs=0.0;
+            }
+            if(phival>=-epsi)
+            vs = ramp(p)*vval[count];
+            const double vair = (p->B104==1) ? relax2_wg(i,j)*vvel(i,j,k) + (1.0-relax2_wg(i,j))*b104_surface_weight(phival,epsi,p->DXM)*vs : vvel(i,j,k);
             vvel(i,j,k) = (1.0-relax2_wg(i,j))*ramp(p)*vval[count] * H + relax2_wg(i,j)*H*vvel(i,j,k) + (1.0-G)*vair;
             ++count;
             }
@@ -174,6 +212,9 @@ void iowave::v_relax(lexer *p, fdm *a, ghostcell *pgc, field& vvel)
 
 void iowave::w_relax(lexer *p, fdm *a, ghostcell *pgc, field& wvel)
 {
+    int b104_i=-1, b104_j=-1;   // B 104 1: the column of the surface value
+    double us=0.0, vs=0.0, ws_=0.0;
+
     starttime=pgc->timer();
     
     count=0;
@@ -227,7 +268,14 @@ void iowave::w_relax(lexer *p, fdm *a, ghostcell *pgc, field& wvel)
             // Zone 1
             if(dg<1.0e20)
             {
-            const double wair = (p->B104==1) ? relax4_wg(i,j)*wvel(i,j,k) : wvel(i,j,k);   // B 104 1: the air relaxed towards 0
+            // B 104 1: the air relaxed towards the surface velocity near the surface, towards 0 higher up
+            if(i!=b104_i || j!=b104_j)
+            {
+            b104_i=i; b104_j=j; ws_=0.0;
+            }
+            if(phival>=-epsi)
+            ws_ = ramp(p)*wval[count];
+            const double wair = (p->B104==1) ? relax4_wg(i,j)*wvel(i,j,k) + (1.0-relax4_wg(i,j))*b104_surface_weight(phival,epsi,p->DXM)*ws_ : wvel(i,j,k);
             wvel(i,j,k) = (1.0-relax4_wg(i,j)) * ramp(p)* wval[count] * H + relax4_wg(i,j)*H*wvel(i,j,k) + (1.0-G)*wair;
             ++count;
             }
