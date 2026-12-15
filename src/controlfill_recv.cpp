@@ -1229,6 +1229,8 @@ void control::ctrlrecv()
     ii++;
     B101 = ictrl[ii];
     ii++;
+    B104 = ictrl[ii];
+    ii++;
     B102 = dctrl[dd];
     dd++;
     B105 = ictrl[ii];

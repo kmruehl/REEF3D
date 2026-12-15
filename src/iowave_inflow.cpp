@@ -166,6 +166,7 @@ void iowave::relax_inlet_flux(lexer *p, fdm *a, ghostcell *pgc, field &u)
     Aa = pgc->globalsum(Aa);
 
     const double ua = Aa>1.0e-12 ? -Qw/Aa : 0.0;
+    air_target_u = ua;
 
     for(n=0;n<nin;n++)
     {

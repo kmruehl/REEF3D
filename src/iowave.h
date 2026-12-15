@@ -486,6 +486,7 @@ private:
     const double epsi,psi;
 	double alpha,*beta,gamma;
     double H,G,phival;
+    double air_target_u = 0.0;   // B 104 1: the air velocity u of the inlet face (B 100 1: -Qw/Aa), the target of the air in the inflow zone
 	double kinval,epsval;
 	double tan_alpha,*tan_beta;
 	double wh;

@@ -79,7 +79,9 @@ void iowave::u_relax(lexer *p, fdm *a, ghostcell *pgc, field& uvel)
             // Zone 1
             if(dg<1.0e20)
             {
-            uvel(i,j,k) = (1.0-relax1_wg(i,j))*ramp(p)*uval[count] * H + relax1_wg(i,j)*H*uvel(i,j,k) + (1.0-G)*uvel(i,j,k);
+            // B 104 1: the air relaxed as well (towards the air velocity of the inlet face with B 100 1, else 0)
+            const double uair = (p->B104==1) ? relax1_wg(i,j)*uvel(i,j,k) + (1.0-relax1_wg(i,j))*(p->B100==1 ? air_target_u : 0.0) : uvel(i,j,k);
+            uvel(i,j,k) = (1.0-relax1_wg(i,j))*ramp(p)*uval[count] * H + relax1_wg(i,j)*H*uvel(i,j,k) + (1.0-G)*uair;
             uvel(i,j,k) += (1.0-relax1_wg(i,j))*ramp(p)*p->W50*(1.0-H) + relax1_wg(i,j)*(1.0-H) *p->W50;
             ++count;
             }
@@ -152,7 +154,8 @@ void iowave::v_relax(lexer *p, fdm *a, ghostcell *pgc, field& vvel)
             // Zone 1
             if(dg<1.0e20)
             {
-            vvel(i,j,k) = (1.0-relax2_wg(i,j))*ramp(p)*vval[count] * H + relax2_wg(i,j)*H*vvel(i,j,k) + (1.0-G)*vvel(i,j,k);
+            const double vair = (p->B104==1) ? relax2_wg(i,j)*vvel(i,j,k) : vvel(i,j,k);   // B 104 1: the air relaxed towards 0
+            vvel(i,j,k) = (1.0-relax2_wg(i,j))*ramp(p)*vval[count] * H + relax2_wg(i,j)*H*vvel(i,j,k) + (1.0-G)*vair;
             ++count;
             }
 		}
@@ -224,7 +227,8 @@ void iowave::w_relax(lexer *p, fdm *a, ghostcell *pgc, field& wvel)
             // Zone 1
             if(dg<1.0e20)
             {
-            wvel(i,j,k) = (1.0-relax4_wg(i,j)) * ramp(p)* wval[count] * H + relax4_wg(i,j)*H*wvel(i,j,k) + (1.0-G)*wvel(i,j,k);
+            const double wair = (p->B104==1) ? relax4_wg(i,j)*wvel(i,j,k) : wvel(i,j,k);   // B 104 1: the air relaxed towards 0
+            wvel(i,j,k) = (1.0-relax4_wg(i,j)) * ramp(p)* wval[count] * H + relax4_wg(i,j)*H*wvel(i,j,k) + (1.0-G)*wair;
             ++count;
             }
 
