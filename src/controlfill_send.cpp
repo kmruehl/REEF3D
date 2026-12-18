@@ -1369,7 +1369,11 @@ void control::ctrlsend()
     dd++;
     ictrl[ii] = B119;
     ii++;
+    ictrl[ii] = B121;
+    ii++;
     dctrl[dd] = B120;
+    dd++;
+    dctrl[dd] = B124;
     dd++;
     dctrl[dd] = B123;
     dd++;

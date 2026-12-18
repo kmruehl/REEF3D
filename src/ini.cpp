@@ -628,6 +628,8 @@ void control::ini_default()
     B117=0.0;		  // double starting time shift for timeseries input
     B118=1.0;        // double wavemaker correction factor for NHFLOW
     B119=0;          // int FNPF paddle BC with 2nd-order Taylor terms (moving paddle) for piston/flap
+    B124=0.0;       // double FNPF moving piston paddle (B 92 21): length of the stretch zone at the paddle [m], 0 off
+    B121=0;          // int FNPF wavemaker flux: 1 scales the paddle velocity at x=0 by h/(h+eta) (moving-board volume)
     B120=-90.0;       // doubel delta t for wave generation
     B123=0.0;       // double flap AWA hinge location
     B125=0;         // int take 2D slice input for HDC

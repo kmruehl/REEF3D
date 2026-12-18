@@ -54,7 +54,8 @@ void fnpf_RK3::start(lexer *p, fdm_fnpf *c, ghostcell *pgc, solver *psolv, conve
     // first stage solve kept in the other two (2). Not with mesh refinement or resolved bodies, whose solves
     // are not those of plap0 alone.
     const bool sv = (p->A321>=1 && pamr==nullptr && p->X10==0);
-    const bool kc = (p->A321>=2 && pamr==nullptr && p->X10==0 && p->N10==1);
+    // (not with the moving paddle B 124: the grid changes between the stages)
+    const bool kc = (p->A321>=2 && pamr==nullptr && p->X10==0 && p->N10==1 && p->B124<=0.0);
 
     SLICELOOP4
     en(i,j) = c->eta(i,j);

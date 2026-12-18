@@ -21,6 +21,7 @@ Architect: Hans Bihs
 --------------------------------------------------------------------*/
 
 #include"fnpf_rk.h"
+#include"fnpf_paddle_grid.h"
 #include"lexer.h"
 #include"fdm_fnpf.h"
 #include"ghostcell.h"
@@ -98,6 +99,10 @@ void fnpf_rk::stage_tendency(lexer *p, fdm_fnpf *c, ghostcell *pgc, solver *psol
     SLICELOOP4
     fk(i,j) = c->K(i,j);
 
+    // B 124: eta and Fifsf are carried by the moving nodes of the paddle zone
+    if(ppaddle!=nullptr)
+    ppaddle->add_terms(p,ek,fk);
+
     // A 350 5: absorbing surface pressure of the deep-water breakers (the coefficients of t^n)
     if(p->A350==5)
     pf->absorb(p,c,ek,fk);
@@ -112,6 +117,10 @@ void fnpf_rk::stage_tendency(lexer *p, fdm_fnpf *c, ghostcell *pgc, solver *psol
 void fnpf_rk::stage_surface(lexer *p, fdm_fnpf *c, ghostcell *pgc, ioflow *pflow, slice &e, slice &f, double alpha, double t, double w,
                             double balpha, int s, bool zones)
 {
+    // B 124: the nodes of the paddle zone at the board position of the stage time
+    if(ppaddle!=nullptr)
+    ppaddle->set(p,pgc,t);
+
     {fnpf_prof::scope ps_(fnpf_prof::damping); pf->damping(p,c,pgc,e,gcval_eta,alpha);}
     {fnpf_prof::scope ps_(fnpf_prof::damping); pf->damping(p,c,pgc,f,gcval_fifsf,alpha);}
 
@@ -147,6 +156,10 @@ void fnpf_rk::stage_surface(lexer *p, fdm_fnpf *c, ghostcell *pgc, ioflow *pflow
     {fnpf_prof::scope ps_(fnpf_prof::inflow); pflow->inflow_fnpf(p,c,pgc,c->Fi,c->Uin,f,e);}
     {fnpf_prof::scope ps_(fnpf_prof::fsfdisc); pf->fsfdisc(p,c,pgc,e,f);}
     {fnpf_prof::scope ps_(fnpf_prof::sigma); sigma_update(p,c,pgc,pf,e);}
+
+    // B 124: x-derivatives of the stage values for the grid-motion terms of the next tendency
+    if(ppaddle!=nullptr)
+    ppaddle->gradients(p,e,f);
 
     // boundary conditions of Fi
     {fnpf_prof::scope ps_(fnpf_prof::bc3d); fsfbc_sig(p,c,pgc,f,c->Fi);}
@@ -208,11 +221,21 @@ void fnpf_rk::inidisc_step2(lexer *p, fdm_fnpf *c, ghostcell *pgc, ioflow *pflow
     pgc->gcsl_start4(p,c->eta,gcval_eta);
     pgc->gcsl_start4(p,c->Fifsf,gcval_fifsf);
 
+    // B 124: moving piston paddle, the nodes at the board position of the start
+    if(p->B124>0.0 && ppaddle==nullptr)
+    {
+    ppaddle = new fnpf_paddle_grid(p,c,pgc);
+    ppaddle->set(p,pgc,p->simtime);
+    }
+
     pf->fsfdisc_ini(p,c,pgc,c->eta,c->Fifsf);
     pf->wetdry(p,c,pgc,c->eta,c->Fifsf);
     pf->fsfdisc(p,c,pgc,c->eta,c->Fifsf);
     sigma_update(p,c,pgc,pf,c->eta);
     pbody->initialize(p,c,pgc);
+
+    if(ppaddle!=nullptr)
+    ppaddle->gradients(p,c->eta,c->Fifsf);
 
     fsfbc_sig(p,c,pgc,c->Fifsf,c->Fi);
     bedbc_sig(p,c,pgc,c->Fi,pf);

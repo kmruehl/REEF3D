@@ -33,6 +33,7 @@ class fnpf_laplace_cds2;
 class fnpf_fsf;
 class fnpf_body;
 class fnpf_amr;
+class fnpf_paddle_grid;
 
 using namespace std;
 
@@ -78,6 +79,7 @@ protected:
     fnpf_laplace *plap;
     fnpf_laplace_cds2 *plap0;
     fnpf_amr *pamr = nullptr;
+    fnpf_paddle_grid *ppaddle = nullptr;   // B 124: moving piston paddle (grid follows the board)
     fnpf_fsf *pf;
     fnpf_body *pbody;
 };

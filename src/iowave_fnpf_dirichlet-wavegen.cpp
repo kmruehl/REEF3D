@@ -25,6 +25,18 @@ Author: Hans Bihs
 #include"fdm_fnpf.h"
 #include"ghostcell.h"
 
+// B 121 1 (wavemakers only): h/(h + eta) at the paddle column, so the inflow is u*h as for the moving board
+static double paddle_flux_factor(lexer *p, fdm_fnpf *c, slice &etaf, int i, int j)
+{
+    if(p->B121!=1 || p->B92<21 || p->B92>24)
+    return 1.0;
+    
+    const double h = c->depth(i,j);
+    const double hc = h + etaf(i,j);
+    
+    return hc>1.0e-6*h ? h/hc : 1.0;
+}
+
 void iowave::dirichlet_wavegen_fnpf(lexer *p, fdm_fnpf *c, ghostcell* pgc, double *Fi, double *Uin, slice &Fifsf, slice &etaf)
 {
     double etax;
@@ -118,8 +130,13 @@ void iowave::dirichlet_wavegen_fnpf(lexer *p, fdm_fnpf *c, ghostcell* pgc, doubl
         etaf(i-3,j) = etaf(i,j) + etax*3.0*p->DXP[IM1];
         }
         
+        // B 121 1: volume-consistent paddle flux for the wavemakers (B 92 21-24). The paddle velocity is applied
+        // at the fixed x = 0 over the whole column h + eta, but a moving board adds water at u*h only
+        // (its displaced volume is stroke x h), so the signal is scaled by h/(h + eta)
+        const double fq = paddle_flux_factor(p,c,etaf,i,j);
+        
         // surface velocity at the edge
-        double us = rmp*(gen_lp ? edge_us[count] : Fifsfval[count]) + ua_edge[n];
+        double us = fq*rmp*(gen_lp ? edge_us[count] : Fifsfval[count]) + ua_edge[n];
         
         if(absorb && ab2_in)
         us -= ab2_prof(c->depth(i,j),etaf(i,j))*ab2_sin[n];
@@ -151,10 +168,12 @@ void iowave::dirichlet_wavegen_fnpf(lexer *p, fdm_fnpf *c, ghostcell* pgc, doubl
         i=p->gcslin[n][0];
         j=p->gcslin[n][1];
         
+        const double fq = paddle_flux_factor(p,c,etaf,i,j);
+        
         FKLOOP
         FPCHECK
         {
-        Uin[FIm1JK] = rmp*(gen_lp ? edge_uin[count] : Uinval[count]) + ua_edge[n]; 
+        Uin[FIm1JK] = fq*rmp*(gen_lp ? edge_uin[count] : Uinval[count]) + ua_edge[n]; 
         
         // B 98 8: band of the gauges, velocity of this level
         if(absorb_sw)
